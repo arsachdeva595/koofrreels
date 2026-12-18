@@ -480,3 +480,31 @@ The upload endpoint saves to `uploads/ai/`. Make sure the `uploads/` directory e
 ## License
 
 MIT
+
+---
+
+## Explainer Cut (beta): raw talking-head footage → styled explainer reel
+
+Open **/explainer**. Upload one raw take (plus optional B-roll clips with descriptive filenames).
+
+```
+Raw take ─► word timestamps (ElevenLabs Scribe, or faster-whisper)
+          ─► Claude edit director: last good take, fillers/dead air cut, a layout per 1.2–3.5 s,
+             headlines with *accent* words, punchline zooms, real logos, motion cards
+          ─► APPROVAL 1: the cut list (edit anything)
+          ─► visuals: uploads → websites you name (captured) → Koofr library → Pexels → Veo (capped)
+          ─► 5-second preview ─► APPROVAL 2: render, or send notes (loops)
+          ─► full render vN + captionless copy ─► self-check ─► deliver
+          ─► notes later make v2, v3... (never overwrites)
+```
+
+- **Layouts:** `face`, `split` (half and half), `broll`, `card` (big number), `motion` (HyperFrames: counter, compare bars, steps, timeline).
+- **Sound:** whoosh/pop/tick made in code (no licences), voice at -14 LUFS, peaks under -1 dB, optional music (upload or ElevenLabs Music) ducked under the voice.
+- **Framing:** YuNet face detection per segment; captions never over the face; all text inside 285–1635 px (checked automatically).
+- **Self-check:** safe zone, loudness, frozen frames, and Claude reviews a contact sheet; "Fix the self-check issues" makes the next version.
+- **Styles:** presets in `skills/pipelines/explainer/styles/`; "Learn a style" studies 3–5 reference reels; a note you give twice becomes a rule.
+- **Real logos** from Iconify (exact matches only, cached in `cache/logos`).
+
+Setup on the server: `pip install -r requirements.txt` and `cd tools/explainer/motion_runtime && npm install` (Node 22+, for HyperFrames).
+Rules Claude follows: `skills/pipelines/explainer/explainer-director.md`. Model: `EXPLAINER_MODEL` (default `claude-sonnet-4-6`).
+Bundled: Anton + DM Sans (OFL), YuNet face model (MIT) in `assets/`.

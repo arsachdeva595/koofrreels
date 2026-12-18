@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Explainer Cut · KoofrReels</title>
+<style>
+  :root { --bg:#0e0d0c; --panel:#181614; --line:#2a2622; --text:#f3ede4; --mute:#9a9187; --acc:#ff5a2c; --ok:#5fd38d; --warn:#ffb547; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.45 system-ui,-apple-system,Segoe UI,sans-serif; }
+  header { display:flex; align-items:center; justify-content:space-between; padding:14px 18px; border-bottom:1px solid var(--line); }
+  header h1 { font-size:18px; margin:0; } header h1 span { color:var(--acc); }
+  header a { color:var(--mute); text-decoration:none; font-size:14px; }
+  main { max-width:880px; margin:0 auto; padding:18px; }
+  .panel { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:16px; margin-bottom:16px; }
+  .panel h2 { font-size:13px; text-transform:uppercase; letter-spacing:1px; color:var(--mute); margin:0 0 12px; }
+  details.panel summary { cursor:pointer; color:var(--mute); font-size:13px; text-transform:uppercase; letter-spacing:1px; }
+  label { display:block; font-size:13px; color:var(--mute); margin:10px 0 4px; }
+  input[type=text], input[type=number], select, textarea { width:100%; background:#100f0e; color:var(--text); border:1px solid var(--line); border-radius:8px; padding:9px 10px; font:inherit; }
+  textarea { min-height:64px; resize:vertical; }
+  .row { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; }
+  .check { display:flex; gap:8px; align-items:center; color:var(--text); margin-top:10px; }
+  .check input { width:auto; }
+  button { background:var(--acc); color:#140a06; border:0; border-radius:9px; padding:11px 18px; font-weight:700; font-size:15px; cursor:pointer; }
+  button.ghost { background:transparent; color:var(--text); border:1px solid var(--line); font-weight:500; padding:8px 12px; font-size:14px; }
+  button.small { padding:5px 9px; font-size:12px; color:var(--mute); }
+  button:disabled { opacity:.45; cursor:default; }
+  .drop { border:1.5px dashed var(--line); border-radius:10px; padding:12px; text-align:center; color:var(--mute); }
+  .files, .hint { margin-top:6px; font-size:13px; color:var(--mute); }
+  .bar { height:6px; background:#100f0e; border-radius:4px; overflow:hidden; margin-top:8px; }
+  .bar i { display:block; height:100%; width:0; background:var(--acc); transition:width .3s; }
+  .stages div { font-size:13px; padding:3px 0; color:var(--mute); }
+  .stages div.done::before { content:"✓ "; color:var(--ok); }
+  .stages div.active::before { content:"● "; color:var(--acc); }
+  .seg { border:1px solid var(--line); border-radius:10px; padding:12px; margin-bottom:10px; }
+  .seg .top { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+  .seg .said { font-size:14px; margin:6px 0 2px; }
+  .t { font-size:12px; color:var(--mute); }
+  .pill { display:inline-block; font-size:11px; padding:2px 8px; border-radius:20px; background:#26201b; color:var(--acc); text-transform:uppercase; letter-spacing:.6px; margin-right:4px; }
+  .pill.src { color:var(--ok); } .pill.none { color:var(--warn); }
+  .mix { font-size:13px; color:var(--mute); margin-bottom:10px; }
+  .err { color:#ff8b6b; white-space:pre-wrap; font-size:13px; }
+  video { width:100%; max-width:340px; border-radius:12px; display:block; margin:0 auto 12px; background:#000; }
+  .hidden { display:none !important; }
+  .actions { display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-top:10px; }
+  a { color:var(--acc); }
+  .qa li { font-size:13px; margin:3px 0; } .ok { color:var(--ok); } .bad { color:var(--warn); }
+  .mono { font-family:ui-monospace,monospace; font-size:12px; }
+</style>
+</head>
+<body>
+<header><h1>Explainer <span>Cut</span></h1><a href="/">← KoofrReels</a></header>
+<main>
+
+<section class="panel" id="setup">
+  <h2>1 · Footage</h2>
+  <label>Raw talking-head take (one file)</label>
+  <div class="drop"><input type="file" id="raw" accept="video/*"></div>
+  <div class="files" id="rawInfo"></div>
+  <label>B-roll clips (optional; the filename tells Claude what it shows, e.g. "udaipur-market.mp4")</label>
+  <div class="drop"><input type="file" id="broll" accept="video/*" multiple></div>
+  <div class="files" id="brollInfo"></div>
+
+  <h2 style="margin-top:20px">2 · Style and direction</h2>
+  <div class="row">
+    <div><label>Style</label><select id="style"></select></div>
+    <div><label>Speed</label><select id="speed"><option value="">From style</option><option value="1.0">1.0x</option><option value="1.15">1.15x</option><option value="1.3">1.3x</option></select></div>
+    <div><label>Brand mark</label><input type="text" id="brand" placeholder="From style"></div>
+    <div><label>Accent colour</label><input type="text" id="accent" placeholder="From style"></div>
+  </div>
+  <div class="hint" id="styleInfo"></div>
+  <label>Note for Claude (topic, what to emphasise, what to cut, URLs to show)</label>
+  <textarea id="brief" placeholder="e.g. Reel on why leather journals sell 24X abroad. Hook on the price gap. Show kidharmilega.in when I mention it."></textarea>
+  <div class="row">
+    <div><label>Language</label><select id="language"><option value="">Auto</option><option value="hi">Hindi / Hinglish</option><option value="en">English</option></select></div>
+    <div><label>Face position</label><select id="faceMode"><option value="auto">Auto-detect</option><option value="manual">Set by hand</option></select></div>
+  </div>
+  <div id="faceManual" class="hidden"><label>Face height in frame: <span id="fyv">0.38</span> (0 top, 1 bottom)</label>
+    <input type="range" id="facey" min="0.15" max="0.8" step="0.01" value="0.38" style="width:100%"></div>
+
+  <h2 style="margin-top:20px">3 · Visuals and sound</h2>
+  <div class="row">
+    <div><label>Koofr B-roll folder (your footage library)</label><input type="text" id="koofr" placeholder="/SWB B-roll (empty = skip)"></div>
+    <div><label>AI B-roll shots (Veo, max per reel)</label><select id="ai"><option value="0">None</option><option value="1">1</option><option value="2">2</option><option value="3">3</option></select></div>
+  </div>
+  <div class="hint">Order tried: your uploads → websites you name → Koofr library → Pexels → AI (labelled "AI ILLUSTRATION").</div>
+  <label class="check"><input type="checkbox" id="pexels" checked> Use Pexels stock for generic shots</label>
+  <div class="row">
+    <div><label>Music</label><select id="musicMode"><option value="none">None</option><option value="upload">My track</option><option value="ai">Compose (ElevenLabs Music)</option></select></div>
+    <div id="musicUploadBox" class="hidden"><label>Track</label><input type="file" id="musicFile" accept="audio/*"></div>
+    <div id="musicPromptBox" class="hidden"><label>Music mood</label><input type="text" id="musicPrompt" placeholder="calm, curious, light percussion"></div>
+  </div>
+  <label class="check"><input type="checkbox" id="voice" checked> Use brand voice from Settings</label>
+  <div class="bar"><i id="upBar"></i></div>
+  <div class="actions"><button id="go">Upload and plan the edit</button></div>
+  <div class="err" id="setupErr"></div>
+</section>
+
+<details class="panel" id="learnPanel">
+  <summary>Learn a new style from reels you love</summary>
+  <label>Style name</label><input type="text" id="learnName" placeholder="e.g. Finance explainer fast">
+  <label>3 to 5 reference reels</label><div class="drop"><input type="file" id="learnFiles" accept="video/*" multiple></div>
+  <div class="actions"><button class="ghost" id="learnGo">Study them and save the style</button><span class="t" id="learnMsg"></span></div>
+</details>
+
+<section class="panel hidden" id="progress">
+  <h2>Progress</h2>
+  <div class="bar"><i id="jobBar"></i></div>
+  <div class="stages" id="stages" style="margin-top:10px"></div>
+  <div class="err" id="jobErr"></div>
+</section>
+
+<section class="panel hidden" id="review">
+  <h2 id="reviewTitle">Claude's cut</h2>
+  <video id="previewPlayer" class="hidden" controls playsinline></video>
+  <div class="mix" id="mix"></div>
+  <div id="segs"></div>
+  <textarea id="json" class="hidden mono" style="min-height:260px"></textarea>
+  <label id="notesLabel" class="hidden">Notes for Claude (plain words; a note you give twice becomes a rule)</label>
+  <textarea id="notes" class="hidden" placeholder="e.g. shorter headlines, punch in on 'that's the margin', cut the second sentence"></textarea>
+  <div class="actions">
+    <button id="approve">Approve the cut</button>
+    <button class="ghost hidden" id="revise">Apply notes and re-preview</button>
+    <button class="ghost" id="toggleJson">Edit raw JSON</button>
+  </div>
+</section>
+
+<section class="panel hidden" id="done">
+  <h2>Your reel</h2>
+  <video id="player" controls playsinline></video>
+  <div class="actions" id="links"></div>
+  <h2 style="margin-top:16px">Self-check</h2>
+  <ul class="qa" id="qa"></ul>
+  <div class="actions"><a id="sheet" target="_blank">Open contact sheet</a></div>
+  <h2 style="margin-top:16px">Versions</h2>
+  <div id="versions" class="t"></div>
+  <label>Notes for the next version</label>
+  <textarea id="nextNotes" placeholder="e.g. faster opening, bigger numbers"></textarea>
+  <div class="actions"><button class="ghost" id="nextGo">Make next version</button><button class="ghost hidden" id="fixGo">Fix the self-check issues</button></div>
+</section>
+
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let jobId = null, projectId = null, plan = null, words = [], brollFiles = [], jsonMode = false, stage = null, shownFor = null, lastQA = null;
+let STYLES = [];
+
+async function loadStyles(select) {
+  STYLES = (await (await fetch('/api/explainer/styles')).json()).styles || [];
+  $('style').innerHTML = STYLES.map(s => `<option value="${s.slug}">${esc(s.name)}</option>`).join('');
+  if (select) $('style').value = select;
+  showStyle();
+}
+function showStyle() {
+  const s = STYLES.find(x => x.slug === $('style').value); if (!s) return;
+  const p = s.params || {};
+  $('styleInfo').textContent = `${p.speed || 1}x · accent ${p.accent || ''} · captions ${p.caption_case || 'upper'} ${p.caption_size || 'small'} · ${s.rules} house rule(s)`;
+}
+$('style').onchange = showStyle;
+loadStyles();
+
+$('faceMode').onchange = () => $('faceManual').classList.toggle('hidden', $('faceMode').value !== 'manual');
+$('facey').oninput = e => $('fyv').textContent = e.target.value;
+$('musicMode').onchange = () => { $('musicUploadBox').classList.toggle('hidden', $('musicMode').value !== 'upload'); $('musicPromptBox').classList.toggle('hidden', $('musicMode').value !== 'ai'); };
+$('raw').onchange = () => $('rawInfo').textContent = [...$('raw').files].map(f => `${f.name} · ${(f.size/1e6).toFixed(1)} MB`).join('');
+$('broll').onchange = () => $('brollInfo').textContent = [...$('broll').files].map(f => f.name).join(', ');
+
+function upload(file, onProg) {
+  return new Promise((res, rej) => {
+    const fd = new FormData(); fd.append('file', file);
+    const x = new XMLHttpRequest(); x.open('POST', '/api/explainer/upload');
+    x.upload.onprogress = e => e.lengthComputable && onProg && onProg(e.loaded / e.total);
+    x.onload = () => x.status < 300 ? res(JSON.parse(x.responseText)) : rej(new Error(x.responseText));
+    x.onerror = () => rej(new Error('Upload failed')); x.send(fd);
+  });
+}
+async function uploadAll(files, bar) {
+  const total = files.reduce((a, f) => a + f.size, 0) || 1; let done = 0; const out = [];
+  for (const f of files) { out.push(await upload(f, p => bar && (bar.style.width = ((done + p * f.size) / total * 100) + '%'))); done += f.size; }
+  return out;
+}
+
+$('go').onclick = async () => {
+  $('setupErr').textContent = '';
+  const raw = $('raw').files[0];
+  if (!raw) { $('setupErr').textContent = 'Pick the raw footage first.'; return; }
+  if ($('musicMode').value === 'upload' && !$('musicFile').files[0]) { $('setupErr').textContent = 'Pick a music track, or set Music to None.'; return; }
+  $('go').disabled = true;
+  try {
+    const files = [raw, ...$('broll').files, ...($('musicMode').value === 'upload' ? [$('musicFile').files[0]] : [])];
+    const up = await uploadAll(files, $('upBar'));
+    const nB = $('broll').files.length;
+    const body = {
+      video_path: up[0].path, broll_paths: up.slice(1, 1 + nB).map(u => u.path),
+      style: $('style').value, brief: $('brief').value, language: $('language').value || null,
+      speed: $('speed').value ? parseFloat($('speed').value) : null,
+      brand_mark: $('brand').value || null, accent: $('accent').value || null,
+      face_y: $('faceMode').value === 'manual' ? parseFloat($('facey').value) : null,
+      use_pexels: $('pexels').checked, use_brand_voice: $('voice').checked,
+      koofr_broll_folder: $('koofr').value.trim(), ai_broll_budget: parseInt($('ai').value),
+      music_path: $('musicMode').value === 'upload' ? up[up.length - 1].path : null,
+      music_ai: $('musicMode').value === 'ai', music_prompt: $('musicPrompt').value,
+    };
+    const r = await fetch('/explainer/generate', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)});
+    if (!r.ok) throw new Error(await r.text());
+    startPolling((await r.json()).job_id);
+  } catch (e) { $('setupErr').textContent = e.message; $('go').disabled = false; }
+};
+
+function startPolling(id) {
+  jobId = id; shownFor = null;
+  $('progress').classList.remove('hidden'); $('jobErr').textContent = '';
+  poll();
+}
+async function poll() {
+  const j = await (await fetch(`/reel/status/${jobId}`)).json();
+  $('jobBar').style.width = (j.progress_pct || 0) + '%';
+  $('stages').innerHTML = (j.stage_log || []).map(s => `<div class="${s.status}">${esc(s.label)}${s.message ? ' · ' + esc(s.message) : ''}</div>`).join('');
+  if (j.result && j.result.project_id) projectId = j.result.project_id;
+  if (j.status === 'awaiting_approval' && j.approval_data) {
+    const key = j.approval_data.stage + ':' + (j.approval_data.preview_url || '');
+    if (shownFor !== key) { shownFor = key; showReview(j.approval_data); }
+  }
+  if (j.status === 'completed') { showDone(j.result); return; }
+  if (j.status === 'failed') { $('jobErr').textContent = j.error || 'Failed'; $('go').disabled = false; return; }
+  setTimeout(poll, 2000);
+}
+
+const LAYOUTS = ['face', 'split', 'broll', 'card', 'motion'];
+function said(s) { return words.slice(s.w_start, s.w_end + 1).map(w => w.t).join(' '); }
+
+function showReview(d) {
+  stage = d.stage; plan = d.plan; words = d.words; brollFiles = d.broll_files || [];
+  const isPrev = stage === 'preview';
+  $('reviewTitle').textContent = isPrev ? '5-second test: render it, or send notes' : "Claude's cut: edit anything, then approve";
+  $('previewPlayer').classList.toggle('hidden', !isPrev);
+  if (isPrev) { $('previewPlayer').src = d.preview_url + '?t=' + Date.now(); }
+  ['notesLabel', 'notes', 'revise'].forEach(id => $(id).classList.toggle('hidden', !isPrev));
+  $('approve').textContent = isPrev ? 'Render the full reel' : 'Approve the cut';
+  $('approve').disabled = false; $('revise').disabled = false; $('notes').value = '';
+  $('review').classList.remove('hidden');
+  renderSegs();
+  $('review').scrollIntoView({behavior:'smooth'});
+}
+
+function renderSegs() {
+  const counts = {}; plan.segments.forEach(s => counts[s.layout] = (counts[s.layout] || 0) + 1);
+  const secs = plan.segments.reduce((a, s) => a + (words[s.w_end].s - words[s.w_start].s), 0);
+  $('mix').textContent = `${plan.segments.length} segments · ~${secs.toFixed(0)}s kept · ` + LAYOUTS.map(l => `${l} ${counts[l] || 0}`).join(' · ');
+  $('segs').innerHTML = plan.segments.map((s, k) => {
+    const src = s.broll_source ? `<span class="pill ${s.broll_source === 'none' ? 'none' : 'src'}">${esc(s.broll_source)}</span>` : '';
+    const shown = s.layout_render && s.layout_render !== s.layout ? `<span class="pill none">shows as ${esc(s.layout_render)}</span>` : '';
+    const logo = (s.logos || []).map(l => l.brand).join(', ');
+    return `<div class="seg" data-k="${k}">
+      <div class="top"><span><b>${k + 1}</b> <span class="pill">${s.layout}</span>${src}${shown}${s.zoom > 1.05 ? '<span class="pill">punch-in</span>' : ''}
+        <span class="t">${words[s.w_start].s.toFixed(1)}s ${s.why ? '· ' + esc(s.why) : ''}</span></span>
+        <button class="ghost small" data-del="${k}">Cut</button></div>
+      <div class="said">“${esc(said(s))}”</div>
+      <div class="row">
+        <div><label>Layout</label><select data-f="layout">${LAYOUTS.map(l => `<option ${l === s.layout ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+        <div><label>Headline (*accent*)</label><input type="text" data-f="headline" value="${esc(s.headline)}"></div>
+        ${s.layout === 'card' ? `<div><label>Big number</label><input type="text" data-f="big_text" value="${esc(s.big_text)}"></div>` : ''}
+        ${['split','broll'].includes(s.layout) ? `
+        <div><label>B-roll file</label><select data-f="broll_file"><option value="">(none)</option>${brollFiles.map(f => `<option ${f === s.broll_file ? 'selected' : ''}>${esc(f)}</option>`).join('')}</select></div>
+        <div><label>Website to show</label><input type="text" data-f="capture_url" value="${esc(s.capture_url)}" placeholder="https://..."></div>
+        <div><label>Shot description</label><input type="text" data-f="broll_query" value="${esc(s.broll_query)}"></div>
+        <div><label>AI shot prompt</label><input type="text" data-f="ai_prompt" value="${esc(s.ai_prompt)}"></div>` : ''}
+        <div><label>Logo (brand name)</label><input type="text" data-f="logo" value="${esc(logo)}" placeholder="e.g. Amazon"></div>
+        ${s.layout === 'face' ? `<div><label class="check" style="margin-top:30px"><input type="checkbox" data-f="punch" ${s.zoom > 1.05 ? 'checked' : ''}> Punch-in (punchline)</label></div>` : ''}
+      </div>
+      ${s.layout === 'motion' ? `<label>Motion card (JSON: counter, compare, steps, timeline)</label><textarea class="mono" data-f="motion">${esc(JSON.stringify(s.motion || {type:'counter', title:'', value:0, prefix:'', label:''}, null, 1))}</textarea>` : ''}
+    </div>`;
+  }).join('');
+}
+
+$('segs').addEventListener('change', e => {
+  const f = e.target.dataset.f; if (!f) return;
+  const k = +e.target.closest('.seg').dataset.k, s = plan.segments[k];
+  if (f === 'punch') { s.punch_word = e.target.checked ? s.w_start : null; s.zoom = e.target.checked ? 1.2 : 1.0; renderSegs(); return; }
+  if (f === 'logo') { const b = e.target.value.trim(); s.logos = b ? [{brand: b, word: s.w_start}] : []; return; }
+  if (f === 'motion') { try { s.motion = JSON.parse(e.target.value); e.target.style.borderColor = ''; } catch (_) { e.target.style.borderColor = '#ff8b6b'; } return; }
+  s[f] = e.target.value;
+  if (f === 'layout') renderSegs();
+});
+$('segs').addEventListener('click', e => { const k = e.target.dataset.del; if (k === undefined) return; plan.segments.splice(+k, 1); renderSegs(); });
+
+$('toggleJson').onclick = () => {
+  jsonMode = !jsonMode;
+  if (jsonMode) $('json').value = JSON.stringify(plan, null, 2);
+  else { try { plan = JSON.parse($('json').value); renderSegs(); } catch (e) { alert('JSON error: ' + e.message); jsonMode = true; return; } }
+  $('json').classList.toggle('hidden', !jsonMode); $('segs').classList.toggle('hidden', jsonMode);
+  $('toggleJson').textContent = jsonMode ? 'Back to cards' : 'Edit raw JSON';
+};
+function currentPlan() { if (jsonMode) plan = JSON.parse($('json').value); return plan; }
+
+async function sendApproval(body) {
+  const r = await fetch(`/explainer/${jobId}/approve`, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)});
+  if (!r.ok) { alert(await r.text()); return false; }
+  $('review').classList.add('hidden'); return true;
+}
+$('approve').onclick = async () => {
+  try { $('approve').disabled = true;
+    if (!await sendApproval(stage === 'preview' ? {plan: currentPlan(), action: 'render'} : {plan: currentPlan()})) $('approve').disabled = false;
+  } catch (e) { alert(e.message); $('approve').disabled = false; }
+};
+$('revise').onclick = async () => {
+  try { $('revise').disabled = true;
+    if (!await sendApproval({plan: currentPlan(), notes: $('notes').value, action: 'revise'})) $('revise').disabled = false;
+  } catch (e) { alert(e.message); $('revise').disabled = false; }
+};
+
+function showDone(res) {
+  $('done').classList.remove('hidden');
+  const v = (res.versions || [])[res.versions.length - 1] || {};
+  $('player').src = v.video + '?t=' + Date.now();
+  $('links').innerHTML = `<a href="${v.video}" download>Download v${res.version}</a>` + (v.clean ? `<a href="${v.clean}" download>Without captions</a>` : '') +
+    `<span class="t">${(res.duration_seconds || 0).toFixed(1)}s · ${res.segments} segments · Claude cost $${res.cost_usd}</span>`;
+  const q = res.qa || {}; lastQA = q;
+  const L = q.loudness || {}, issues = (q.review && q.review.issues) || [];
+  const item = (ok, txt) => `<li class="${ok ? 'ok' : 'bad'}">${ok ? '✓' : '!'} ${esc(txt)}</li>`;
+  $('qa').innerHTML = [
+    item(L.lufs != null && Math.abs(L.lufs + 14) <= 1, `Loudness ${L.lufs} LUFS, peak ${L.true_peak} dB (target -14, under -1)`),
+    item(!(q.safe_zone_issues || []).length, (q.safe_zone_issues || []).length ? `Text outside the safe zone at ${q.safe_zone_issues.map(x => x.t + 's').join(', ')}` : 'All text inside the safe zone'),
+    item(!(q.frozen_frames || []).length, (q.frozen_frames || []).length ? `Frozen frames at ${q.frozen_frames.map(x => x.t.toFixed(1) + 's').join(', ')}` : 'No frozen frames'),
+    q.review && q.review.note ? `<li class="t">${esc(q.review.note)}</li>` : item(!issues.length, issues.length ? `Claude found ${issues.length} thing(s) to look at` : 'Claude looked at every frame: nothing to fix'),
+    ...issues.map(i => `<li class="bad">· ${esc(i.t)}s: ${esc(i.problem)} → ${esc(i.fix)}</li>`),
+  ].join('');
+  $('sheet').href = v.contact_sheet || '#';
+  $('fixGo').classList.toggle('hidden', !issues.length);
+  $('versions').innerHTML = (res.versions || []).map(x => `<div>v${x.version} · ${x.duration.toFixed(1)}s · <a href="${x.video}" target="_blank">watch</a>${x.clean ? ` · <a href="${x.clean}" target="_blank">no captions</a>` : ''} · ${x.qa_ok ? '✓ checks pass' : 'has notes'}</div>`).join('');
+  $('done').scrollIntoView({behavior:'smooth'});
+}
+
+async function nextVersion(notes) {
+  if (!notes.trim()) { alert('Write what to change.'); return; }
+  const r = await fetch(`/explainer/project/${projectId}/revise`, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({notes})});
+  if (!r.ok) { alert(await r.text()); return; }
+  $('done').classList.add('hidden'); startPolling((await r.json()).job_id);
+}
+$('nextGo').onclick = () => nextVersion($('nextNotes').value);
+$('fixGo').onclick = () => nextVersion(((lastQA.review || {}).issues || []).map(i => `At ${i.t}s: ${i.problem}. Fix: ${i.fix}`).join('\n'));
+
+$('learnGo').onclick = async () => {
+  const files = [...$('learnFiles').files], name = $('learnName').value.trim();
+  if (!name || !files.length) { $('learnMsg').textContent = 'Name the style and pick 3 to 5 reels.'; return; }
+  $('learnGo').disabled = true; $('learnMsg').textContent = 'Uploading...';
+  try {
+    const up = await uploadAll(files.slice(0, 5));
+    const r = await fetch('/api/explainer/styles/learn', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({name, video_paths: up.map(u => u.path)})});
+    if (!r.ok) throw new Error(await r.text());
+    const id = (await r.json()).job_id; $('learnMsg').textContent = 'Studying the reels...';
+    const tick = async () => {
+      const j = await (await fetch(`/reel/status/${id}`)).json();
+      if (j.status === 'completed') { $('learnMsg').textContent = `Saved "${j.result.style.name}" with ${j.result.style.rules.length} rules.`; await loadStyles(j.result.style.slug); $('learnGo').disabled = false; }
+      else if (j.status === 'failed') { $('learnMsg').textContent = j.error; $('learnGo').disabled = false; }
+      else setTimeout(tick, 2500);
+    };
+    tick();
+  } catch (e) { $('learnMsg').textContent = e.message; $('learnGo').disabled = false; }
+};
+</script>
+</body>
+</html>

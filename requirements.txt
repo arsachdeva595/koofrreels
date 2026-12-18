@@ -10,3 +10,5 @@ google-auth
 requests
 Pillow>=10.0.0
 pillow-heif>=0.13.0
+opencv-python-headless>=4.9
+cairosvg>=2.7

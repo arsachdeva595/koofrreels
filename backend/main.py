@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import threading
 import uuid
 from datetime import datetime
@@ -30,6 +31,8 @@ from backend.meme_runner import run_meme_pipeline
 from backend.audio_runner import run_audio_pipeline
 from backend.stock_runner import run_stock_pipeline
 from backend.studio_runner import run_studio_pipeline
+from backend.explainer_runner import project_dir as explainer_project_dir
+from backend.explainer_runner import run_explainer_pipeline, run_explainer_revision
 from backend.ai_runner import run_ai_pipeline, regenerate_cinematic_keyframe, regenerate_ai_clip
 from starlette.concurrency import run_in_threadpool
 from backend.studio_constants import MODEL_LIBRARY
@@ -79,6 +82,14 @@ async def help_page():
     raise HTTPException(status_code=404, detail="Help page not found")
 
 
+@app.get("/explainer", response_class=HTMLResponse)
+async def explainer_page():
+    page = frontend_dir / "explainer.html"
+    if page.exists():
+        return HTMLResponse(page.read_text())
+    raise HTTPException(status_code=404, detail="Explainer page not found")
+
+
 @app.get("/history", response_class=HTMLResponse)
 async def history_page():
     page = frontend_dir / "history.html"
@@ -89,7 +100,8 @@ async def history_page():
 
 # ── History / past generations ───────────────────────────────────────────────
 _MODE_LABELS = {"ai": "AI Reels", "proj": "Reels", "stock": "Stock",
-                "meme": "Meme", "audio": "Audio", "studio": "Studio"}
+                "meme": "Meme", "audio": "Audio", "studio": "Studio",
+                "explainer": "Explainer Cut"}
 
 
 def _find_output_video(project_dir: Path) -> Path | None:
@@ -825,3 +837,177 @@ async def run_queue_item(idea_id: str):
 
     threading.Thread(target=run, daemon=True).start()
     return {"job_id": job.job_id, "status": "running"}
+
+
+# ── Explainer Cut (raw talking-head footage → styled explainer reel) ─────────
+
+_VIDEO_EXTS = {".mp4", ".mov", ".m4v", ".mkv", ".webm", ".mp3", ".wav", ".m4a", ".aac"}  # audio for music
+
+
+@app.post("/api/explainer/upload")
+async def upload_explainer_media(file: UploadFile = File(...)):
+    """Upload raw footage, a B-roll clip, a reference reel or a music track. Keeps the original name."""
+    suffix = Path(file.filename or "clip.mp4").suffix.lower() or ".mp4"
+    if suffix not in _VIDEO_EXTS:
+        raise HTTPException(status_code=400, detail=f"Unsupported video type: {suffix}")
+    dest_dir = UPLOADS_DIR / "explainer" / uuid.uuid4().hex[:8]
+    dest_dir.mkdir(parents=True, exist_ok=True)
+    stem = "".join(c if c.isalnum() or c in "-_ " else "_" for c in Path(file.filename or "clip").stem)
+    dest = dest_dir / f"{stem.strip() or 'clip'}{suffix}"
+    with dest.open("wb") as fh:
+        while chunk := await file.read(1024 * 1024):
+            fh.write(chunk)
+    return {"path": str(dest.resolve()), "filename": dest.name}
+
+
+class ExplainerGenerateRequest(BaseModel):
+    video_path: str
+    broll_paths: list[str] = Field(default_factory=list)
+    brief: str = ""
+    language: str | None = None          # e.g. "hi" or "en"; None = auto-detect
+    style: str = "explainer"              # a preset in skills/pipelines/explainer/styles/
+    speed: float | None = Field(default=None, ge=0.8, le=1.6)   # None = the style's value
+    brand_mark: str | None = None
+    accent: str | None = None
+    face_y: float | None = Field(default=None, ge=0.1, le=0.9)   # None = detect the face
+    use_pexels: bool = True
+    koofr_broll_folder: str = ""         # e.g. "/SWB B-roll"; empty = don't search Koofr
+    ai_broll_budget: int = Field(default=0, ge=0, le=4)   # max Veo shots per reel (costs Vertex credits)
+    music_path: str | None = None         # an uploaded track
+    music_ai: bool = False                # compose an instrumental with ElevenLabs Music
+    music_prompt: str = ""
+    use_brand_voice: bool = True
+    auto_approve: bool = False
+
+
+def _inside_uploads(p: str) -> bool:
+    try:
+        Path(p).resolve().relative_to(UPLOADS_DIR.resolve())
+        return True
+    except ValueError:
+        return False
+
+
+@app.post("/explainer/generate")
+async def generate_explainer(req: ExplainerGenerateRequest):
+    params = req.model_dump()
+    for p in [params["video_path"], *params["broll_paths"], *([params["music_path"]] if params.get("music_path") else [])]:
+        if not _inside_uploads(p) or not Path(p).exists():
+            raise HTTPException(status_code=400, detail=f"Not an uploaded file: {p}")
+
+    job = job_manager.create()
+
+    def run():
+        try:
+            run_explainer_pipeline(job, params)
+        except Exception:
+            pass
+
+    threading.Thread(target=run, daemon=True).start()
+    return {"job_id": job.job_id, "status": job.status}
+
+
+class ExplainerApproval(BaseModel):
+    plan: dict | None = None
+    notes: str = ""
+    action: str = "render"   # cut list: always continues; preview: "render" or "revise"
+
+
+@app.post("/explainer/{job_id}/approve")
+async def approve_explainer(job_id: str, body: ExplainerApproval):
+    job = job_manager.get(job_id)
+    if not job:
+        raise HTTPException(status_code=404, detail="Job not found")
+    if job.status != JobStatus.AWAITING_APPROVAL:
+        raise HTTPException(status_code=400, detail=f"Job is not awaiting approval (status: {job.status})")
+    job.submit_approval(body.model_dump(exclude_none=True))
+    return {"ok": True}
+
+
+@app.get("/explainer/file/{project_id}/{name}")
+async def explainer_file(project_id: str, name: str):
+    """Previews, versions and contact sheets of an Explainer Cut project."""
+    try:
+        out_dir = explainer_project_dir(project_id) / "output"
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Bad project id")
+    path = (out_dir / name).resolve()
+    if path.parent != out_dir.resolve() or not path.exists():
+        raise HTTPException(status_code=404, detail="File not found")
+    return FileResponse(str(path))
+
+
+@app.get("/explainer/project/{project_id}")
+async def explainer_project(project_id: str):
+    try:
+        pdir = explainer_project_dir(project_id)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Bad project id")
+    vf = pdir / "versions.json"
+    return {"project_id": project_id, "versions": json.loads(vf.read_text()) if vf.exists() else []}
+
+
+class ExplainerRevision(BaseModel):
+    plan: dict | None = None
+    notes: str = ""
+
+
+@app.post("/explainer/project/{project_id}/revise")
+async def revise_explainer(project_id: str, body: ExplainerRevision):
+    """Make the next version (v2, v3...) from notes and/or an edited cut list. Never overwrites."""
+    try:
+        pdir = explainer_project_dir(project_id)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Bad project id")
+    if not (pdir / "transcript.json").exists():
+        raise HTTPException(status_code=404, detail="Project not found")
+    if not body.plan and not body.notes.strip():
+        raise HTTPException(status_code=400, detail="Send notes or an edited plan")
+    job = job_manager.create()
+
+    def run():
+        try:
+            run_explainer_revision(job, project_id, body.plan, body.notes.strip())
+        except Exception:
+            pass
+
+    threading.Thread(target=run, daemon=True).start()
+    return {"job_id": job.job_id, "status": job.status}
+
+
+# ── Explainer Cut styles ─────────────────────────────────────────────────────
+
+@app.get("/api/explainer/styles")
+async def explainer_styles():
+    from tools.explainer import styles as explainer_styles_mod
+    return {"styles": explainer_styles_mod.list_styles()}
+
+
+class ExplainerLearnRequest(BaseModel):
+    name: str = Field(min_length=2, max_length=60)
+    video_paths: list[str] = Field(min_length=1, max_length=5)
+
+
+@app.post("/api/explainer/styles/learn")
+async def learn_explainer_style(req: ExplainerLearnRequest):
+    """Study 1-5 uploaded reference reels and save them as a style preset."""
+    for p in req.video_paths:
+        if not _inside_uploads(p) or not Path(p).exists():
+            raise HTTPException(status_code=400, detail=f"Not an uploaded file: {p}")
+    from tools.explainer import styles as explainer_styles_mod
+    job = job_manager.create()
+
+    def run():
+        try:
+            job.update(status=JobStatus.RUNNING, progress_pct=10)
+            job.begin_stage("learn", "Studying your references", "Cuts, layouts, captions, zooms...")
+            style, cost = explainer_styles_mod.learn(req.name, req.video_paths,
+                                                     UPLOADS_DIR / "explainer" / f"learn-{job.job_id[:8]}")
+            job.end_stage("learn", f"{len(style['rules'])} rules")
+            job.update(status=JobStatus.COMPLETED, progress_pct=100, message="Style saved",
+                       result={"style": style, "cost_usd": round(cost, 4)})
+        except Exception as e:
+            job.update(status=JobStatus.FAILED, error=str(e), message=f"Failed: {e}")
+
+    threading.Thread(target=run, daemon=True).start()
+    return {"job_id": job.job_id, "status": job.status}

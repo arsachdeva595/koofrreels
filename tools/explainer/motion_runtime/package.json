@@ -1,0 +1,9 @@
+{
+  "name": "explainer-motion-runtime",
+  "private": true,
+  "description": "HyperFrames runtime for Explainer Cut motion cards. Run `npm install` here once.",
+  "dependencies": {
+    "gsap": "^3.15.0",
+    "hyperframes": "^0.10.46"
+  }
+}

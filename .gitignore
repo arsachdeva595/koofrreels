@@ -27,3 +27,5 @@ build/
 *.heic
 *.HEIC
 *.zip
+cache/
+node_modules/
