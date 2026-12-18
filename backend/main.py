@@ -33,6 +33,8 @@ from backend.stock_runner import run_stock_pipeline
 from backend.studio_runner import run_studio_pipeline
 from backend.explainer_runner import project_dir as explainer_project_dir
 from backend.explainer_runner import run_explainer_pipeline, run_explainer_revision
+from backend.faceless_runner import project_dir as faceless_project_dir
+from backend.faceless_runner import run_faceless_pipeline, run_faceless_revision
 from backend.ai_runner import run_ai_pipeline, regenerate_cinematic_keyframe, regenerate_ai_clip
 from starlette.concurrency import run_in_threadpool
 from backend.studio_constants import MODEL_LIBRARY
@@ -90,6 +92,14 @@ async def explainer_page():
     raise HTTPException(status_code=404, detail="Explainer page not found")
 
 
+@app.get("/faceless", response_class=HTMLResponse)
+async def faceless_page():
+    page = frontend_dir / "faceless.html"
+    if page.exists():
+        return HTMLResponse(page.read_text())
+    raise HTTPException(status_code=404, detail="Faceless page not found")
+
+
 @app.get("/history", response_class=HTMLResponse)
 async def history_page():
     page = frontend_dir / "history.html"
@@ -101,7 +111,7 @@ async def history_page():
 # ── History / past generations ───────────────────────────────────────────────
 _MODE_LABELS = {"ai": "AI Reels", "proj": "Reels", "stock": "Stock",
                 "meme": "Meme", "audio": "Audio", "studio": "Studio",
-                "explainer": "Explainer Cut"}
+                "explainer": "Explainer Cut", "faceless": "Faceless"}
 
 
 def _find_output_video(project_dir: Path) -> Path | None:
@@ -1008,6 +1018,100 @@ async def learn_explainer_style(req: ExplainerLearnRequest):
                        result={"style": style, "cost_usd": round(cost, 4)})
         except Exception as e:
             job.update(status=JobStatus.FAILED, error=str(e), message=f"Failed: {e}")
+
+    threading.Thread(target=run, daemon=True).start()
+    return {"job_id": job.job_id, "status": job.status}
+
+
+# ── Faceless reels (voiceover → reel drawn in code, no face) ─────────────────
+
+@app.get("/api/faceless/templates")
+async def faceless_templates():
+    from tools.faceless.render import list_templates
+    return {"templates": list_templates()}
+
+
+class FacelessGenerateRequest(BaseModel):
+    template: str = "marker"              # marker | swiss | dataviz
+    script: str = ""                      # spoken with ElevenLabs, unless voice_path is given
+    voice_path: str | None = None         # an uploaded voiceover (audio or video)
+    voice_id: str | None = None           # ElevenLabs voice for this reel; empty = Settings
+    speed: float = Field(default=1.0, ge=0.8, le=1.6)
+    language: str | None = None
+    brief: str = ""
+    brand_mark: str | None = None
+    accent: str | None = None
+    captions: bool = True
+    music_path: str | None = None
+    music_ai: bool = False
+    music_prompt: str = ""
+    use_brand_voice: bool = True
+    auto_approve: bool = False
+
+
+@app.post("/faceless/generate")
+async def generate_faceless(req: FacelessGenerateRequest):
+    from tools.faceless.render import TEMPLATE_INFO
+    params = req.model_dump()
+    if params["template"] not in TEMPLATE_INFO:
+        raise HTTPException(status_code=400, detail=f"Unknown template: {params['template']}")
+    if not params["voice_path"] and not params["script"].strip():
+        raise HTTPException(status_code=400, detail="Write a script or upload a voiceover")
+    for p in [params.get("voice_path"), params.get("music_path")]:
+        if p and (not _inside_uploads(p) or not Path(p).exists()):
+            raise HTTPException(status_code=400, detail=f"Not an uploaded file: {p}")
+    job = job_manager.create()
+
+    def run():
+        try:
+            run_faceless_pipeline(job, params)
+        except Exception:
+            pass
+
+    threading.Thread(target=run, daemon=True).start()
+    return {"job_id": job.job_id, "status": job.status}
+
+
+@app.post("/faceless/{job_id}/approve")
+async def approve_faceless(job_id: str, body: ExplainerApproval):
+    job = job_manager.get(job_id)
+    if not job:
+        raise HTTPException(status_code=404, detail="Job not found")
+    if job.status != JobStatus.AWAITING_APPROVAL:
+        raise HTTPException(status_code=400, detail=f"Job is not awaiting approval (status: {job.status})")
+    job.submit_approval(body.model_dump(exclude_none=True))
+    return {"ok": True}
+
+
+@app.get("/faceless/file/{project_id}/{name}")
+async def faceless_file(project_id: str, name: str):
+    try:
+        out_dir = faceless_project_dir(project_id) / "output"
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Bad project id")
+    path = (out_dir / name).resolve()
+    if path.parent != out_dir.resolve() or not path.exists():
+        raise HTTPException(status_code=404, detail="File not found")
+    return FileResponse(str(path))
+
+
+@app.post("/faceless/project/{project_id}/revise")
+async def revise_faceless(project_id: str, body: ExplainerRevision):
+    try:
+        pdir = faceless_project_dir(project_id)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Bad project id")
+    if not (pdir / "transcript.json").exists():
+        raise HTTPException(status_code=404, detail="Project not found")
+    if not body.plan and not body.notes.strip():
+        raise HTTPException(status_code=400, detail="Send notes or an edited plan")
+    job = job_manager.create()
+
+    def run():
+        try:
+            run_faceless_revision(job, project_id, body.plan, body.notes.strip())
+        except Exception:
+            pass
 
     threading.Thread(target=run, daemon=True).start()
     return {"job_id": job.job_id, "status": job.status}

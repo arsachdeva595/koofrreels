@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Faceless · KoofrReels</title>
+<style>
+  :root { --bg:#0e0d0c; --panel:#181614; --line:#2a2622; --text:#f3ede4; --mute:#9a9187; --acc:#ff5a2c; --ok:#5fd38d; --warn:#ffb547; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.45 system-ui,-apple-system,Segoe UI,sans-serif; }
+  header { display:flex; align-items:center; justify-content:space-between; padding:14px 18px; border-bottom:1px solid var(--line); }
+  header h1 { font-size:18px; margin:0; } header h1 span { color:var(--acc); }
+  header a { color:var(--mute); text-decoration:none; font-size:14px; }
+  main { max-width:880px; margin:0 auto; padding:18px; }
+  .panel { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:16px; margin-bottom:16px; }
+  .panel h2 { font-size:13px; text-transform:uppercase; letter-spacing:1px; color:var(--mute); margin:0 0 12px; }
+  details.panel summary { cursor:pointer; color:var(--mute); font-size:13px; text-transform:uppercase; letter-spacing:1px; }
+  label { display:block; font-size:13px; color:var(--mute); margin:10px 0 4px; }
+  input[type=text], input[type=number], select, textarea { width:100%; background:#100f0e; color:var(--text); border:1px solid var(--line); border-radius:8px; padding:9px 10px; font:inherit; }
+  textarea { min-height:64px; resize:vertical; }
+  .row { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; }
+  .check { display:flex; gap:8px; align-items:center; color:var(--text); margin-top:10px; }
+  .check input { width:auto; }
+  button { background:var(--acc); color:#140a06; border:0; border-radius:9px; padding:11px 18px; font-weight:700; font-size:15px; cursor:pointer; }
+  button.ghost { background:transparent; color:var(--text); border:1px solid var(--line); font-weight:500; padding:8px 12px; font-size:14px; }
+  button.small { padding:5px 9px; font-size:12px; color:var(--mute); }
+  button:disabled { opacity:.45; cursor:default; }
+  .drop { border:1.5px dashed var(--line); border-radius:10px; padding:12px; text-align:center; color:var(--mute); }
+  .files, .hint { margin-top:6px; font-size:13px; color:var(--mute); }
+  .bar { height:6px; background:#100f0e; border-radius:4px; overflow:hidden; margin-top:8px; }
+  .bar i { display:block; height:100%; width:0; background:var(--acc); transition:width .3s; }
+  .stages div { font-size:13px; padding:3px 0; color:var(--mute); }
+  .stages div.done::before { content:"✓ "; color:var(--ok); }
+  .stages div.active::before { content:"● "; color:var(--acc); }
+  .seg { border:1px solid var(--line); border-radius:10px; padding:12px; margin-bottom:10px; }
+  .seg .top { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+  .seg .said { font-size:14px; margin:6px 0 2px; }
+  .t { font-size:12px; color:var(--mute); }
+  .pill { display:inline-block; font-size:11px; padding:2px 8px; border-radius:20px; background:#26201b; color:var(--acc); text-transform:uppercase; letter-spacing:.6px; margin-right:4px; }
+  .pill.src { color:var(--ok); } .pill.none { color:var(--warn); }
+  .mix { font-size:13px; color:var(--mute); margin-bottom:10px; }
+  .err { color:#ff8b6b; white-space:pre-wrap; font-size:13px; }
+  video { width:100%; max-width:340px; border-radius:12px; display:block; margin:0 auto 12px; background:#000; }
+  .hidden { display:none !important; }
+  .actions { display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-top:10px; }
+  a { color:var(--acc); }
+  .qa li { font-size:13px; margin:3px 0; } .ok { color:var(--ok); } .bad { color:var(--warn); }
+  .mono { font-family:ui-monospace,monospace; font-size:12px; }
+  .tpls { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; }
+  .tpl { border:1.5px solid var(--line); border-radius:10px; padding:10px; cursor:pointer; }
+  .tpl.on { border-color:var(--acc); }
+  .tpl b { display:block; margin-bottom:4px; } .tpl span { font-size:12px; color:var(--mute); }
+</style>
+</head>
+<body>
+<header><h1>Faceless <span>Reels</span></h1><a href="/">← KoofrReels</a></header>
+<main>
+
+<section class="panel" id="setup">
+  <h2>1 · Look</h2>
+  <div class="tpls" id="tpls"></div>
+
+  <h2 style="margin-top:20px">2 · Voice</h2>
+  <div class="row">
+    <div><label>Voiceover</label><select id="voiceMode"><option value="tts">Write a script (ElevenLabs reads it)</option><option value="upload">Upload my recording</option></select></div>
+    <div><label>Speed (pitch kept)</label><select id="speed"><option value="1.0">1.0x</option><option value="1.15">1.15x</option><option value="1.3">1.3x</option></select></div>
+    <div><label>Language</label><select id="language"><option value="">Auto</option><option value="hi">Hindi / Hinglish</option><option value="en">English</option></select></div>
+  </div>
+  <div id="scriptBox"><label>Script (what the voice says)</label>
+    <textarea id="script" style="min-height:150px" placeholder="Udaipur mein ek leather tote 180 rupaye ka banta hai. London mein wahi bag 4,300 ka bikta hai. Yaani 24 guna..."></textarea>
+    <div class="row"><div><label>ElevenLabs voice ID (empty = the one in Settings)</label><input type="text" id="voiceId" placeholder="From Settings"></div></div>
+  </div>
+  <div id="uploadBox" class="hidden"><label>Your voiceover (audio, or a video: only its sound is used)</label>
+    <div class="drop"><input type="file" id="voiceFile" accept="audio/*,video/*"></div><div class="files" id="voiceInfo"></div></div>
+
+  <h2 style="margin-top:20px">3 · Direction</h2>
+  <label>Note for Claude (topic, what to show, numbers to highlight)</label>
+  <textarea id="brief" placeholder="e.g. Hook on the price gap. Show the 3 export steps as steps."></textarea>
+  <div class="row">
+    <div><label>Brand mark</label><input type="text" id="brand" placeholder="From template (SWB)"></div>
+    <div><label>Accent colour</label><input type="text" id="accent" placeholder="From template"></div>
+    <div><label>Music</label><select id="musicMode"><option value="none">None</option><option value="upload">My track</option><option value="ai">Compose (ElevenLabs Music)</option></select></div>
+  </div>
+  <div id="musicUploadBox" class="hidden"><label>Track</label><input type="file" id="musicFile" accept="audio/*"></div>
+  <div id="musicPromptBox" class="hidden"><label>Music mood</label><input type="text" id="musicPrompt" placeholder="calm, curious, light percussion"></div>
+  <label class="check"><input type="checkbox" id="captions" checked> Captions</label>
+  <label class="check"><input type="checkbox" id="bvoice" checked> Use brand voice from Settings</label>
+  <div class="bar"><i id="upBar"></i></div>
+  <div class="actions"><button id="go">Plan the reel</button></div>
+  <div class="err" id="setupErr"></div>
+</section>
+
+<section class="panel hidden" id="progress">
+  <h2>Progress</h2>
+  <div class="bar"><i id="jobBar"></i></div>
+  <div class="stages" id="stages" style="margin-top:10px"></div>
+  <div class="err" id="jobErr"></div>
+</section>
+
+<section class="panel hidden" id="review">
+  <h2 id="reviewTitle">Claude's scenes</h2>
+  <video id="previewPlayer" class="hidden" controls playsinline></video>
+  <div class="mix" id="mix"></div>
+  <div id="segs"></div>
+  <textarea id="json" class="hidden mono" style="min-height:260px"></textarea>
+  <label id="notesLabel" class="hidden">Notes for Claude (plain words)</label>
+  <textarea id="notes" class="hidden" placeholder="e.g. make scene 3 a timeline, shorter titles"></textarea>
+  <div class="actions">
+    <button id="approve">Approve the scenes</button>
+    <button class="ghost hidden" id="revise">Apply notes and re-preview</button>
+    <button class="ghost" id="toggleJson">Edit raw JSON</button>
+  </div>
+</section>
+
+<section class="panel hidden" id="done">
+  <h2>Your reel</h2>
+  <video id="player" controls playsinline></video>
+  <div class="actions" id="links"></div>
+  <h2 style="margin-top:16px">Self-check</h2>
+  <ul class="qa" id="qa"></ul>
+  <div class="actions"><a id="sheet" target="_blank">Open contact sheet</a></div>
+  <h2 style="margin-top:16px">Versions</h2>
+  <div id="versions" class="t"></div>
+  <label>Notes for the next version</label>
+  <textarea id="nextNotes" placeholder="e.g. turn the second scene into a comparison"></textarea>
+  <div class="actions"><button class="ghost" id="nextGo">Make next version</button><button class="ghost hidden" id="fixGo">Fix the self-check issues</button></div>
+</section>
+
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let jobId = null, projectId = null, plan = null, words = [], jsonMode = false, stage = null, shownFor = null, lastQA = null, TPL = 'marker';
+
+(async () => {
+  const T = (await (await fetch('/api/faceless/templates')).json()).templates || [];
+  $('tpls').innerHTML = T.map(t => `<div class="tpl ${t.slug === TPL ? 'on' : ''}" data-slug="${t.slug}"><b>${esc(t.name)}</b><span>${esc(t.about)}</span></div>`).join('');
+})();
+$('tpls').onclick = e => { const c = e.target.closest('.tpl'); if (!c) return; TPL = c.dataset.slug; document.querySelectorAll('.tpl').forEach(x => x.classList.toggle('on', x === c)); };
+$('voiceMode').onchange = () => { const up = $('voiceMode').value === 'upload'; $('scriptBox').classList.toggle('hidden', up); $('uploadBox').classList.toggle('hidden', !up); };
+$('voiceFile').onchange = () => $('voiceInfo').textContent = [...$('voiceFile').files].map(f => `${f.name} · ${(f.size/1e6).toFixed(1)} MB`).join('');
+$('musicMode').onchange = () => { $('musicUploadBox').classList.toggle('hidden', $('musicMode').value !== 'upload'); $('musicPromptBox').classList.toggle('hidden', $('musicMode').value !== 'ai'); };
+
+function upload(file, onProg) {
+  return new Promise((res, rej) => {
+    const fd = new FormData(); fd.append('file', file);
+    const x = new XMLHttpRequest(); x.open('POST', '/api/explainer/upload');
+    x.upload.onprogress = e => e.lengthComputable && onProg && onProg(e.loaded / e.total);
+    x.onload = () => x.status < 300 ? res(JSON.parse(x.responseText)) : rej(new Error(x.responseText));
+    x.onerror = () => rej(new Error('Upload failed')); x.send(fd);
+  });
+}
+
+$('go').onclick = async () => {
+  $('setupErr').textContent = '';
+  const up = $('voiceMode').value === 'upload';
+  if (up && !$('voiceFile').files[0]) { $('setupErr').textContent = 'Pick your voiceover first.'; return; }
+  if (!up && !$('script').value.trim()) { $('setupErr').textContent = 'Write the script first.'; return; }
+  if ($('musicMode').value === 'upload' && !$('musicFile').files[0]) { $('setupErr').textContent = 'Pick a music track, or set Music to None.'; return; }
+  $('go').disabled = true;
+  try {
+    const voice = up ? await upload($('voiceFile').files[0], p => $('upBar').style.width = (p * 100) + '%') : null;
+    const mus = $('musicMode').value === 'upload' ? await upload($('musicFile').files[0]) : null;
+    const body = {
+      template: TPL, script: up ? '' : $('script').value, voice_path: voice ? voice.path : null,
+      voice_id: $('voiceId').value.trim() || null, speed: parseFloat($('speed').value), language: $('language').value || null,
+      brief: $('brief').value, brand_mark: $('brand').value || null, accent: $('accent').value || null,
+      captions: $('captions').checked, use_brand_voice: $('bvoice').checked,
+      music_path: mus ? mus.path : null, music_ai: $('musicMode').value === 'ai', music_prompt: $('musicPrompt').value,
+    };
+    const r = await fetch('/faceless/generate', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)});
+    if (!r.ok) throw new Error(await r.text());
+    startPolling((await r.json()).job_id);
+  } catch (e) { $('setupErr').textContent = e.message; $('go').disabled = false; }
+};
+
+function startPolling(id) { jobId = id; shownFor = null; $('progress').classList.remove('hidden'); $('jobErr').textContent = ''; poll(); }
+async function poll() {
+  const j = await (await fetch(`/reel/status/${jobId}`)).json();
+  $('jobBar').style.width = (j.progress_pct || 0) + '%';
+  $('stages').innerHTML = (j.stage_log || []).map(s => `<div class="${s.status}">${esc(s.label)}${s.message ? ' · ' + esc(s.message) : ''}</div>`).join('');
+  if (j.result && j.result.project_id) projectId = j.result.project_id;
+  if (j.status === 'awaiting_approval' && j.approval_data) {
+    const key = j.approval_data.stage + ':' + (j.approval_data.preview_url || '');
+    if (shownFor !== key) { shownFor = key; showReview(j.approval_data); }
+  }
+  if (j.status === 'completed') { showDone(j.result); return; }
+  if (j.status === 'failed') { $('jobErr').textContent = j.error || 'Failed'; $('go').disabled = false; return; }
+  setTimeout(poll, 2000);
+}
+
+const TYPES = ['statement', 'number', 'compare', 'steps', 'timeline', 'trend'];
+const said = s => words.slice(s.w_start, s.w_end + 1).map(w => w.t).join(' ');
+function showReview(d) {
+  stage = d.stage; plan = d.plan; words = d.words;
+  const isPrev = stage === 'preview';
+  $('reviewTitle').textContent = isPrev ? '5-second test: render it, or send notes' : "Claude's scenes: edit anything, then approve";
+  $('previewPlayer').classList.toggle('hidden', !isPrev);
+  if (isPrev) $('previewPlayer').src = d.preview_url + '?t=' + Date.now();
+  ['notesLabel', 'notes', 'revise'].forEach(id => $(id).classList.toggle('hidden', !isPrev));
+  $('approve').textContent = isPrev ? 'Render the full reel' : 'Approve the scenes';
+  $('approve').disabled = false; $('revise').disabled = false; $('notes').value = '';
+  $('review').classList.remove('hidden');
+  renderSegs();
+  $('review').scrollIntoView({behavior:'smooth'});
+}
+function renderSegs() {
+  const counts = {}; plan.scenes.forEach(s => counts[s.type] = (counts[s.type] || 0) + 1);
+  $('mix').textContent = `${plan.scenes.length} scenes · ` + TYPES.map(t => `${t} ${counts[t] || 0}`).join(' · ');
+  $('segs').innerHTML = plan.scenes.map((s, k) => {
+    const data = {}; ['display', 'value', 'label', 'items', 'result'].forEach(f => { if (s[f] !== undefined && s[f] !== '') data[f] = s[f]; });
+    return `<div class="seg" data-k="${k}">
+      <div class="top"><span><b>${k + 1}</b> <span class="pill">${s.type}</span><span class="t">${words[s.w_start].s.toFixed(1)}s</span></span></div>
+      <div class="said">“${esc(said(s))}”</div>
+      <div class="row">
+        <div><label>Type</label><select data-f="type">${TYPES.map(t => `<option ${t === s.type ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
+        <div><label>Kicker</label><input type="text" data-f="kicker" value="${esc(s.kicker)}"></div>
+      </div>
+      <label>Text (*accent*)</label><input type="text" data-f="text" value="${esc(s.text)}">
+      ${s.type !== 'statement' ? `<label>Data (JSON)</label><textarea class="mono" data-f="data">${esc(JSON.stringify(data))}</textarea>` : ''}
+    </div>`;
+  }).join('');
+}
+$('segs').addEventListener('change', e => {
+  const f = e.target.dataset.f; if (!f) return;
+  const s = plan.scenes[+e.target.closest('.seg').dataset.k];
+  if (f === 'data') { try { Object.assign(s, JSON.parse(e.target.value)); e.target.style.borderColor = ''; } catch (_) { e.target.style.borderColor = '#ff8b6b'; } return; }
+  s[f] = e.target.value;
+  if (f === 'type') renderSegs();
+});
+$('toggleJson').onclick = () => {
+  jsonMode = !jsonMode;
+  if (jsonMode) $('json').value = JSON.stringify(plan, null, 2);
+  else { try { plan = JSON.parse($('json').value); renderSegs(); } catch (e) { alert('JSON error: ' + e.message); jsonMode = true; return; } }
+  $('json').classList.toggle('hidden', !jsonMode); $('segs').classList.toggle('hidden', jsonMode);
+  $('toggleJson').textContent = jsonMode ? 'Back to cards' : 'Edit raw JSON';
+};
+const currentPlan = () => { if (jsonMode) plan = JSON.parse($('json').value); return plan; };
+async function sendApproval(body) {
+  const r = await fetch(`/faceless/${jobId}/approve`, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)});
+  if (!r.ok) { alert(await r.text()); return false; }
+  $('review').classList.add('hidden'); return true;
+}
+$('approve').onclick = async () => {
+  try { $('approve').disabled = true;
+    if (!await sendApproval(stage === 'preview' ? {plan: currentPlan(), action: 'render'} : {plan: currentPlan()})) $('approve').disabled = false;
+  } catch (e) { alert(e.message); $('approve').disabled = false; }
+};
+$('revise').onclick = async () => {
+  try { $('revise').disabled = true;
+    if (!await sendApproval({plan: currentPlan(), notes: $('notes').value, action: 'revise'})) $('revise').disabled = false;
+  } catch (e) { alert(e.message); $('revise').disabled = false; }
+};
+
+function showDone(res) {
+  $('done').classList.remove('hidden');
+  const v = (res.versions || [])[res.versions.length - 1] || {};
+  $('player').src = v.video + '?t=' + Date.now();
+  $('links').innerHTML = `<a href="${v.video}" download>Download v${res.version}</a><span class="t">${(res.duration_seconds || 0).toFixed(1)}s · ${res.segments} scenes · Claude cost $${res.cost_usd}</span>`;
+  const q = res.qa || {}; lastQA = q;
+  const L = q.loudness || {}, issues = (q.review && q.review.issues) || [];
+  const item = (ok, txt) => `<li class="${ok ? 'ok' : 'bad'}">${ok ? '✓' : '!'} ${esc(txt)}</li>`;
+  $('qa').innerHTML = [
+    item(L.lufs != null && Math.abs(L.lufs + 14) <= 1, `Loudness ${L.lufs} LUFS, peak ${L.true_peak} dB (target -14, under -1)`),
+    item(!(q.frozen_frames || []).length, (q.frozen_frames || []).length ? `Frozen frames at ${q.frozen_frames.map(x => x.t.toFixed(1) + 's').join(', ')}` : 'No frozen frames'),
+    q.review && q.review.note ? `<li class="t">${esc(q.review.note)}</li>` : item(!issues.length, issues.length ? `Claude found ${issues.length} thing(s) to look at` : 'Claude looked at every frame: nothing to fix'),
+    ...issues.map(i => `<li class="bad">· ${esc(i.t)}s: ${esc(i.problem)} → ${esc(i.fix)}</li>`),
+  ].join('');
+  $('sheet').href = v.contact_sheet || '#';
+  $('fixGo').classList.toggle('hidden', !issues.length);
+  $('versions').innerHTML = (res.versions || []).map(x => `<div>v${x.version} · ${x.duration.toFixed(1)}s · <a href="${x.video}" target="_blank">watch</a> · ${x.qa_ok ? '✓ checks pass' : 'has notes'}</div>`).join('');
+  $('done').scrollIntoView({behavior:'smooth'});
+}
+async function nextVersion(notes) {
+  if (!notes.trim()) { alert('Write what to change.'); return; }
+  const r = await fetch(`/faceless/project/${projectId}/revise`, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({notes})});
+  if (!r.ok) { alert(await r.text()); return; }
+  $('done').classList.add('hidden'); startPolling((await r.json()).job_id);
+}
+$('nextGo').onclick = () => nextVersion($('nextNotes').value);
+$('fixGo').onclick = () => nextVersion(((lastQA.review || {}).issues || []).map(i => `At ${i.t}s: ${i.problem}. Fix: ${i.fix}`).join('\n'));
+</script>
+</body>
+</html>

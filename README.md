@@ -508,3 +508,23 @@ Raw take ─► word timestamps (ElevenLabs Scribe, or faster-whisper)
 Setup on the server: `pip install -r requirements.txt` and `cd tools/explainer/motion_runtime && npm install` (Node 22+, for HyperFrames).
 Rules Claude follows: `skills/pipelines/explainer/explainer-director.md`. Model: `EXPLAINER_MODEL` (default `claude-sonnet-4-6`).
 Bundled: Anton + DM Sans (OFL), YuNet face model (MIT) in `assets/`.
+
+## Faceless Reels (beta): voiceover → reel drawn in code, no face
+
+Open **/faceless**. Pick a look, then write a script (ElevenLabs reads it in your Settings voice) or upload your own recording.
+
+```
+Script or recording ─► voice (optional 1.15x / 1.3x, pitch kept) ─► word timestamps
+                    ─► Claude plans scenes: statement, number, compare, steps, timeline, trend
+                    ─► APPROVAL 1: the scene list (edit anything)
+                    ─► 5-second preview ─► APPROVAL 2: render, or send notes (loops)
+                    ─► full render vN ─► self-check (loudness, frozen frames, Claude reviews a contact sheet)
+                    ─► notes later make v2, v3... (never overwrites)
+```
+
+- **Looks:** *Marker on paper* (hand-written marker, blue = given, red = answer, page peels), *Swiss motion* (grid, huge lowercase grotesk, one red, travelling disc), *Data story* (editorial charts on dotted paper, hand-written notes on the key value).
+- Every item lands on the word that says it; captions, whoosh/pop/tick sounds and optional music are added automatically.
+- Each look is a canvas page in `tools/faceless/templates/` rendered by HyperFrames (same runtime as Explainer Cut's motion cards), so no extra setup.
+
+Rules Claude follows: `skills/pipelines/faceless/faceless-director.md`.
+Bundled: Kalam, Archivo, Newsreader, IBM Plex Mono (OFL) in `assets/fonts/`. The marker stroke code is adapted from Lemo-Opuscar's `pen.js` (MIT, Lemomo / LemoLab); the licence is in `tools/faceless/templates/`.
