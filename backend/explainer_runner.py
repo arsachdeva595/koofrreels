@@ -129,10 +129,14 @@ def _self_check(video: Path, render: dict, plan: dict, pdir: Path, version: int)
     summary = "\n".join(f'{s["out_start"]:.1f}s {s["layout_render"]}: {s.get("headline", "")} {s.get("big_text", "")}'
                         for s in plan["segments"])
     review, cost = qa.vision_review(sheet, times, summary)
+    # A motion card holds its last state on purpose while the voice finishes: not a frozen frame.
+    held = [(s["out_start"], s["out_end"]) for s in plan["segments"] if s.get("layout_render") == "motion"]
+    frozen = [f for f in qa.frozen_frames(str(video))
+              if not any(a - 0.15 <= f["t"] and f["t"] + f["seconds"] <= b + 0.15 for a, b in held)]
     report = {
         "loudness": loudness(str(video)),
         "safe_zone_issues": render.get("safe_zone_issues", []),
-        "frozen_frames": qa.frozen_frames(str(video)),
+        "frozen_frames": frozen,
         "review": review,
         "contact_sheet": sheet.name,
     }
